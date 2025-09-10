@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Estratégica de Punto de Equilibrio v3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .transition-all-smooth { transition: all 0.3s ease-in-out; }
+        .transition-color-smooth { transition: color 0.3s ease-in-out, background-color 0.3s ease-in-out; }
+        input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; cursor: pointer; background-color: transparent; }
+        input[type=range]::-webkit-slider-runnable-track { height: 8px; background: linear-gradient(to right, #4f46e5 0%, #a5b4fc var(--thumb-position, 50%), #e5e7eb var(--thumb-position, 50%), #e5e7eb 100%); border-radius: 4px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; margin-top: -6px; width: 20px; height: 20px; background-color: #4338ca; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+        #ai-results-container ul { list-style-position: inside; padding-left: 0.5rem; }
+        #ai-results-container li { margin-bottom: 0.5rem; }
+        #ai-results-container strong { color: #3730a3; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 antialiased">
+    <div class="container mx-auto p-4 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-5xl font-extrabold text-indigo-800">Calculadora Estratégica de Punto de Equilibrio</h1>
+            <p class="mt-2 text-lg text-gray-600">De los datos a las decisiones: simula escenarios y define tu estrategia.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <aside class="lg:col-span-1 xl:col-span-1 space-y-6">
+                <div class="bg-white p-5 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4 text-gray-700 border-b pb-2">1. Define tu Modelo (Datos mensuales)</h2>
+                    <div id="sliders-container" class="space-y-5"></div>
+                    <div class="mt-5 pt-4 border-t">
+                        <p class="text-sm font-medium text-gray-500">Margen de Contribución Unitario</p>
+                        <p id="contribution-margin" class="text-2xl font-bold text-indigo-700">$0.00</p>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4 text-gray-700 border-b pb-2">2. Simula Escenarios</h2>
+                    <div id="simulation-modules" class="space-y-4"></div>
+                </div>
+            </aside>
+
+            <main class="lg:col-span-2 xl:col-span-3 space-y-6">
+                 <div class="bg-white p-5 rounded-xl shadow-lg">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-center mb-6">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">P.E. (Unidades)</h3>
+                            <p id="be-units" class="text-3xl font-extrabold text-indigo-700 transition-all-smooth">0</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">P.E. (Ingresos)</h3>
+                            <p id="be-revenue" class="text-3xl font-extrabold text-indigo-700 transition-all-smooth">$0</p>
+                        </div>
+                    </div>
+                    <div class="pt-6 border-t grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-center">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Ingresos Totales</h3>
+                            <p id="scenario-revenue" class="text-2xl font-bold text-gray-700 transition-all-smooth">$0</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Costos Totales</h3>
+                            <p id="scenario-costs" class="text-2xl font-bold text-gray-700 transition-all-smooth">$0</p>
+                        </div>
+                        <div id="uaii-container" class="md:col-span-2 lg:col-span-1 p-3 rounded-lg transition-color-smooth">
+                            <h3 class="text-sm font-semibold uppercase tracking-wider">Utilidad (UAII / EBIT)</h3>
+                            <p id="scenario-uaii" class="text-3xl font-extrabold transition-all-smooth">$0</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-lg" style="height: 500px;">
+                    <canvas id="breakEvenChart"></canvas>
+                </div>
+                <div id="case-study-description-container" class="bg-white p-5 rounded-xl shadow-lg">
+                    <h3 id="case-study-title" class="text-xl font-bold text-gray-800"></h3>
+                    <p id="case-study-text" class="mt-2 text-gray-600"></p>
+                </div>
+            </main>
+        </div>
+        <section class="mt-6 bg-white p-5 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-4 text-gray-700 border-b pb-2">Rutas Estratégicas Sugeridas (IA)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="md:col-span-1">
+                    <p class="text-sm text-gray-600 mb-4">A continuación, nuestra IA analiza sus datos para generar posibles escenarios y recomendaciones. El verdadero valor se crea cuando el juicio experto humano interpreta estas opciones y construye un plan de acción definitivo.</p>
+                    <div class="flex flex-col space-y-2">
+                        <button id="strategic-analysis-btn" class="bg-gray-700 text-white font-semibold py-2 px-4 rounded-lg hover:bg-gray-800 transition-color-smooth text-base">Análisis Estratégico</button>
+                        <button id="marketing-ideas-btn" class="bg-gray-700 text-white font-semibold py-2 px-4 rounded-lg hover:bg-gray-800 transition-color-smooth text-base">Ideas de Marketing</button>
+                    </div>
+                </div>
+                <div id="ai-results-container" class="md:col-span-2 mt-4 md:mt-0 pt-4 md:pt-0 md:border-t-0 md:border-l md:pl-6 text-base text-gray-700">
+                    <p class="text-gray-500">Selecciona un tipo de análisis para ver los resultados aquí.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+<script>
+// --- MODULE 1: CONFIGURATION & STATE ---
+const APP_CONFIG = {
+    sliders: [
+        { id: 'fixedCosts', label: 'Costos Fijos Totales', min: 1000, max: 200000, step: 1000, format: 'currency' },
+        { id: 'unitPrice', label: 'Precio de Venta Unitario', min: 10, max: 5500, step: 10, format: 'currency' },
+        { id: 'variableCost', label: 'Costo Variable Unitario', min: 10, max: 5500, step: 10, format: 'currency' },
+        { id: 'unitsSold', label: 'Unidades Vendidas (Simulación)', min: 0, max: 3000, step: 10, format: 'units' }
+    ],
+    caseStudies: [
+        { name: 'Startup', values: { fixedCosts: 150000, unitPrice: 950, variableCost: 200 }, description: 'Este modelo se caracteriza por altos costos fijos iniciales (desarrollo, salarios) y un costo variable bajo. El objetivo es la escalabilidad: una vez cubiertos los costos fijos, cada nueva venta genera una alta rentabilidad.' },
+        { name: 'Restaurante', values: { fixedCosts: 80000, unitPrice: 350, variableCost: 120 }, description: 'Este modelo opera con costos variables significativos (ingredientes, insumos) y costos fijos elevados (renta, personal). La rentabilidad depende de un alto volumen de ventas y de la optimización constante de los costos por platillo.' },
+        { name: 'Consultoría', values: { fixedCosts: 60000, unitPrice: 5000, variableCost: 1000 }, description: 'Este modelo se basa en el valor del tiempo y el conocimiento. Tiene costos variables bajos y un precio de venta alto. Los costos fijos suelen estar ligados a salarios y marketing para atraer clientes de alto valor.' },
+    ],
+    initialCase: 'Startup'
+};
+
+const appState = {
+    fixedCosts: 0, unitPrice: 0, variableCost: 0, unitsSold: 0,
+    targetProfit: null, unitsPerMonth: 100, isTargetSimulation: false,
+    currentCaseName: ''
+};
+
+// --- MODULE 2: CALCULATION ENGINE ---
+const calculator = {
+    run(state) {
+        const { fixedCosts, unitPrice, variableCost, unitsSold, targetProfit, unitsPerMonth } = state;
+        const contributionMarginUnit = unitPrice - variableCost;
+        const beUnits = contributionMarginUnit > 0 ? fixedCosts / contributionMarginUnit : 0;
+        const beRevenue = beUnits * unitPrice;
+        const scenarioRevenue = unitsSold * unitPrice;
+        const scenarioVariableCosts = unitsSold * variableCost;
+        const scenarioTotalCosts = fixedCosts + scenarioVariableCosts;
+        const scenarioUaii = scenarioRevenue - scenarioTotalCosts;
+        const unitsForProfit = contributionMarginUnit > 0 ? (fixedCosts + (targetProfit || 0)) / contributionMarginUnit : 0;
+        const timeToBe = beUnits > 0 && unitsPerMonth > 0 ? beUnits / unitsPerMonth : 0;
+        return {
+            contributionMarginUnit, beUnits, beRevenue, scenarioRevenue,
+            scenarioVariableCosts, scenarioTotalCosts,
+            scenarioUaii, unitsForProfit, timeToBe
+        };
+    }
+};
+
+// --- MODULE 3: UI RENDERER ---
+const uiRenderer = {
+    elements: {},
+    formatCurrency(value) { return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value); },
+    formatUnits(value) { return `${Math.ceil(value).toLocaleString('es-MX')} uds.`; },
+    formatMonths(value) {
+        if (value <= 0 || !isFinite(value)) return "N/A";
+        const years = Math.floor(value / 12);
+        const months = Math.round(value % 12);
+        let result = '';
+        if (years > 0) result += `${years} año${years > 1 ? 's' : ''} `;
+        if (months > 0) result += `${months} mes${months > 1 ? 'es' : ''}`;
+        return result.trim() || 'Inmediato';
+    },
+    initialize() {
+        this.cacheDOMElements();
+        this.createSliders();
+        this.createCaseStudyButtons();
+        this.createSimulationModules();
+    },
+    cacheDOMElements() {
+        const ids = [
+            'sliders-container', 'simulation-modules', 'contribution-margin',
+            'be-units', 'be-revenue', 'scenario-revenue', 'scenario-costs', 'scenario-uaii', 'uaii-container',
+            'case-study-title', 'case-study-text', 'ai-results-container',
+            'strategic-analysis-btn', 'marketing-ideas-btn'
+        ];
+        ids.forEach(id => this.elements[id] = document.getElementById(id));
+    },
+    createSliders() {
+        APP_CONFIG.sliders.forEach(s => {
+            const div = document.createElement('div');
+            div.innerHTML = `
+                <label for="${s.id}" class="text-sm font-medium text-gray-600 flex justify-between">
+                    <span>${s.label}</span><span id="${s.id}Value" class="font-bold text-indigo-600 transition-colors"></span>
+                </label>
+                <div class="flex items-center space-x-2">
+                    <button class="px-2 py-0.5 bg-gray-200 text-gray-600 rounded-md text-xs hover:bg-gray-300" data-slider-id="${s.id}" data-action="decrease">-10%</button>
+                    <input type="range" id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" class="w-full">
+                    <button class="px-2 py-0.5 bg-gray-200 text-gray-600 rounded-md text-xs hover:bg-gray-300" data-slider-id="${s.id}" data-action="increase">+10%</button>
+                </div>
+            `;
+            this.elements['sliders-container'].appendChild(div);
+        });
+    },
+    createCaseStudyButtons() {
+        const container = document.createElement('div');
+        container.innerHTML = `<h3 class="font-semibold text-gray-800">Casos de Estudio</h3>`;
+        const btnGroup = document.createElement('div');
+        btnGroup.className = "grid grid-cols-2 gap-2 mt-2";
+        APP_CONFIG.caseStudies.forEach(cs => {
+            const button = document.createElement('button');
+            button.className = "text-xs font-semibold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 rounded-md p-2 transition-color-smooth case-study-btn";
+            button.textContent = cs.name;
+            button.dataset.caseName = cs.name;
+            btnGroup.appendChild(button);
+        });
+        container.appendChild(btnGroup);
+        this.elements['sliders-container'].prepend(container);
+    },
+    createSimulationModules() {
+        this.elements['simulation-modules'].innerHTML = `
+            <div>
+                <h3 class="font-semibold text-gray-800">Análisis por Objetivo</h3>
+                <p class="text-xs text-gray-500 mb-2">¿Cuántas unidades necesitas vender para alcanzar una meta de utilidad?</p>
+                <div class="flex items-center">
+                    <span class="text-gray-500 mr-2">$</span>
+                    <input type="number" id="targetProfitInput" placeholder="Meta de Utilidad" class="w-full p-2 border rounded-md text-center">
+                </div>
+                <div id="target-profit-result" class="mt-2 text-center bg-indigo-50 p-3 rounded-md min-h-[60px] flex items-center justify-center">
+                    <span>Ingresa una meta de utilidad.</span>
+                </div>
+            </div>
+             <div id="step-by-step-container-wrapper">
+                <h3 class="font-semibold text-gray-800">Cálculo Paso a Paso (UAII)</h3>
+                 <div id="step-by-step-container" class="text-sm space-y-1 mt-2 font-mono bg-gray-50 p-3 rounded-md"></div>
+            </div>
+            <div>
+                <h3 class="font-semibold text-gray-800">Proyección a Punto de Equilibrio</h3>
+                <div class="space-y-2 mt-2">
+                    <label for="units-per-month" class="text-xs font-medium text-gray-600">Unidades estimadas a vender por mes</label>
+                    <input type="number" id="units-per-month" value="100" class="w-full p-2 border rounded-md text-center text-indigo-700 font-bold">
+                    <div class="text-center bg-indigo-50 p-2 rounded-md">
+                        <p class="text-xs text-indigo-800">Tiempo estimado para P.E.</p>
+                        <p id="time-to-be" class="text-lg font-bold text-indigo-800">N/A</p>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+    render(state, results) {
+        APP_CONFIG.sliders.forEach(s => {
+            const inputEl = document.getElementById(s.id);
+            const valueEl = document.getElementById(`${s.id}Value`);
+            const value = state[s.id];
+            inputEl.value = value;
+            valueEl.textContent = s.format === 'currency' ? this.formatCurrency(value) : this.formatUnits(value);
+            valueEl.classList.toggle('text-red-600', s.id === 'unitsSold' && state.isTargetSimulation);
+            valueEl.classList.toggle('font-extrabold', s.id === 'unitsSold' && state.isTargetSimulation);
+            const percent = ((value - inputEl.min) / (inputEl.max - inputEl.min)) * 100;
+            inputEl.style.setProperty('--thumb-position', `${percent}%`);
+        });
+
+        this.elements['contribution-margin'].textContent = this.formatCurrency(results.contributionMarginUnit);
+        this.elements['be-units'].textContent = this.formatUnits(results.beUnits);
+        this.elements['be-revenue'].textContent = this.formatCurrency(results.beRevenue);
+        this.elements['scenario-revenue'].textContent = this.formatCurrency(results.scenarioRevenue);
+        this.elements['scenario-costs'].textContent = this.formatCurrency(results.scenarioTotalCosts);
+        this.elements['scenario-uaii'].textContent = this.formatCurrency(results.scenarioUaii);
+        
+        const targetProfitResultContainer = document.getElementById('target-profit-result');
+        if (state.targetProfit > 0) {
+             targetProfitResultContainer.innerHTML = `
+                <div class="w-full">
+                    <p class="text-sm">Para ganar <strong>${this.formatCurrency(state.targetProfit)}</strong>, necesitas vender <strong>${this.formatUnits(results.unitsForProfit)}</strong></p>
+                    <button id="simulate-target-btn" class="mt-2 text-xs bg-indigo-500 text-white font-semibold py-1 px-3 rounded-full hover:bg-indigo-600">Simular este Objetivo</button>
+                </div>`;
+        } else {
+            targetProfitResultContainer.innerHTML = `<span>Ingresa una meta de utilidad.</span>`;
+        }
+
+        const uaiiContainer = this.elements['uaii-container'];
+        const uaiiText = this.elements['scenario-uaii'];
+        uaiiContainer.classList.remove('bg-red-100', 'bg-green-100');
+        uaiiText.classList.remove('text-red-600', 'text-green-600');
+        if (results.scenarioUaii < -1) {
+            uaiiContainer.classList.add('bg-red-100'); uaiiText.classList.add('text-red-600');
+        } else if (results.scenarioUaii > 1) {
+            uaiiContainer.classList.add('bg-green-100'); uaiiText.classList.add('text-green-600');
+        }
+        
+        const unitsSoldSpan = `<span class="${state.isTargetSimulation ? 'text-red-600 font-bold' : ''}">${this.formatUnits(state.unitsSold)}</span>`;
+        const uaiiSpan = `<span class="${state.isTargetSimulation ? 'text-red-600 font-bold' : ''}">${this.formatCurrency(results.scenarioUaii)}</span>`;
+
+        document.getElementById('step-by-step-container').innerHTML = `
+            <span>Ingresos: ${this.formatCurrency(results.scenarioRevenue)}</span>
+            <span class="block text-gray-500 text-xs ml-2">(${unitsSoldSpan} * ${this.formatCurrency(state.unitPrice)})</span>
+            <span>- Costos Totales: ${this.formatCurrency(results.scenarioTotalCosts)}</span>
+            <span class="block text-gray-500 text-xs ml-2">(${this.formatCurrency(state.fixedCosts)} + (${unitsSoldSpan} * ${this.formatCurrency(state.variableCost)} = ${this.formatCurrency(results.scenarioVariableCosts)}))</span>
+            <span class="border-t block mt-1 pt-1">= UAII: ${uaiiSpan}</span>`;
+        
+        document.getElementById('time-to-be').textContent = this.formatMonths(results.timeToBe);
+
+        document.querySelectorAll('.case-study-btn').forEach(btn => {
+            btn.classList.toggle('bg-indigo-600', btn.dataset.caseName === state.currentCaseName);
+            btn.classList.toggle('text-white', btn.dataset.caseName === state.currentCaseName);
+        });
+        const currentCase = APP_CONFIG.caseStudies.find(cs => cs.name === state.currentCaseName);
+        if (currentCase) {
+            this.elements['case-study-title'].textContent = `Análisis del Caso: ${currentCase.name}`;
+            this.elements['case-study-text'].textContent = currentCase.description;
+        }
+    },
+    displayAiResult(htmlContent, isLoading = false) {
+        this.elements['ai-results-container'].innerHTML = htmlContent;
+        this.elements['strategic-analysis-btn'].disabled = isLoading;
+        this.elements['marketing-ideas-btn'].disabled = isLoading;
+        this.elements['strategic-analysis-btn'].classList.toggle('opacity-50', isLoading);
+        this.elements['marketing-ideas-btn'].classList.toggle('opacity-50', isLoading);
+    }
+};
+
+// --- MODULE 4: CHART MANAGER ---
+const chartManager = {
+    chart: null,
+    initialize() {
+        const ctx = document.getElementById('breakEvenChart').getContext('2d');
+        this.chart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [
+                { label: 'Ingresos Totales', borderColor: '#22c55e', data: [], tension: 0, pointRadius: 0, borderWidth: 3 },
+                { label: 'Costos Totales', borderColor: '#f97316', data: [], tension: 0, pointRadius: 0, borderWidth: 2 },
+                { label: 'Costos Fijos', borderColor: '#ef4444', data: [], pointRadius: 0, borderDash: [5, 5], borderWidth: 2 },
+                { type: 'scatter', label: 'Punto de Equilibrio', data: [], backgroundColor: '#4338ca', radius: 8, hoverRadius: 10, z: 10 }
+            ]},
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { title: { display: true, text: 'Unidades Vendidas' } },
+                    y: { title: { display: true, text: 'Valor Monetario (MXN)' }, ticks: { callback: value => uiRenderer.formatCurrency(value) } }
+                },
+                plugins: { 
+                    title: { display: true, text: 'Análisis Gráfico de Rentabilidad', font: { size: 16 }},
+                    tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${uiRenderer.formatCurrency(ctx.parsed.y)}` } }
+                }
+            }
+        });
+    },
+    update(state, results) {
+        const { fixedCosts, unitPrice, variableCost, unitsSold } = state;
+        const { beUnits } = results;
+        const maxUnits = Math.max(beUnits, unitsSold, 100) * 1.8;
+        const step = Math.ceil(maxUnits / 20);
+        const labels = Array.from({ length: 21 }, (_, i) => Math.ceil(i * maxUnits / 20));
+        const revenueData = labels.map(u => u * unitPrice);
+        const totalData = labels.map(u => fixedCosts + (u * variableCost));
+        const fixedData = Array(labels.length).fill(fixedCosts);
+        this.chart.data.labels = labels;
+        this.chart.data.datasets[0].data = revenueData;
+        this.chart.data.datasets[1].data = totalData;
+        this.chart.data.datasets[2].data = fixedData;
+        this.chart.data.datasets[3].data = beUnits > 0 ? [{ x: beUnits, y: beUnits * unitPrice }] : [];
+        this.chart.update('none');
+    }
+};
+
+// --- MODULE 5: AI ENGINE (MODIFICADO PARA V3) ---
+const aiEngine = {
+    // IMPORTANTE: Esta es la URL de tu servidor intermediario en Vercel.
+    // La obtendrás después de desplegar el back-end.
+    backendUrl: 'https://TU-PROYECTO.vercel.app/api/generar-analisis',
+
+    buildPrompt(type, state, results) {
+        const context = `Contexto del Negocio:
+- Tipo: ${state.currentCaseName}
+- Precio Venta: ${uiRenderer.formatCurrency(state.unitPrice)}
+- Costo Variable: ${uiRenderer.formatCurrency(state.variableCost)}
+- Costos Fijos: ${uiRenderer.formatCurrency(state.fixedCosts)}
+- Margen Contribución: ${uiRenderer.formatCurrency(results.contributionMarginUnit)}
+- Punto Equilibrio: ${uiRenderer.formatUnits(results.beUnits)}`;
+        if (type === 'strategic') return `Actúa como un consultor de negocios y realiza un análisis estratégico conciso basado en el contexto. Identifica 1 fortaleza clave, 1 debilidad clave y 2 recomendaciones accionables. Formatea como lista con asteriscos y usa negritas para los títulos. ${context}`;
+        if (type === 'marketing') return `Actúa como un estratega de marketing y genera 2 ideas creativas y de bajo costo específicas para el tipo de negocio. Formatea como lista con asteriscos y usa negritas para los títulos. ${context}`;
+        return '';
+    },
+    async callAI(prompt) {
+        uiRenderer.displayAiResult('<p class="text-center animate-pulse">Analizando...</p>', true);
+        
+        // Verificación: Si la URL no ha sido reemplazada, muestra un error amigable.
+        if (this.backendUrl.includes('TU-PROYECTO.vercel.app')) {
+            const errorMsg = '<p class="text-red-500 text-center">Error de configuración: La URL del back-end no ha sido actualizada en el archivo `index.html`. Por favor, sigue las instrucciones del `README.md`.</p>';
+            uiRenderer.displayAiResult(errorMsg);
+            return;
+        }
+
+        try {
+            // Ya no hay API Key aquí. La llamada es a nuestro propio servidor.
+            const response = await fetch(this.backendUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // Enviamos el prompt en el cuerpo de la solicitud.
+                body: JSON.stringify({ prompt: prompt })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `Error en el servidor: ${response.statusText}`);
+            }
+
+            const result = await response.json();
+            const text = result.generatedText;
+
+            if (text) {
+                const formattedText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/^\* (.*$)/gm, '<li>$1</li>');
+                uiRenderer.displayAiResult(`<ul>${formattedText}</ul>`);
+            } else {
+                throw new Error("La respuesta del servidor no contenía texto generado.");
+            }
+        } catch (error) {
+            console.error("Error en AI Engine:", error);
+            uiRenderer.displayAiResult(`<p class="text-red-500 text-center">Hubo un error al generar el análisis: ${error.message}</p>`);
+        }
+    }
+};
+
+
+// --- MODULE 6: APP ORCHESTRATOR ---
+const App = {
+    init() {
+        uiRenderer.initialize();
+        chartManager.initialize();
+        this.setupEventListeners();
+        this.loadCaseStudy(APP_CONFIG.initialCase, true);
+    },
+    setupEventListeners() {
+        document.getElementById('sliders-container').addEventListener('input', e => {
+            if (e.target.type === 'range') {
+                appState[e.target.id] = parseFloat(e.target.value);
+                appState.isTargetSimulation = false;
+                this.runUpdateCycle();
+            }
+        });
+        document.getElementById('sliders-container').addEventListener('click', e => {
+            if (e.target.dataset.sliderId) {
+                const { sliderId, action } = e.target.dataset;
+                const sliderConfig = APP_CONFIG.sliders.find(s => s.id === sliderId);
+                const currentValue = appState[sliderId];
+                let change = currentValue * 0.1;
+                 if (sliderId === 'unitsSold') {
+                    change = Math.max(change, sliderConfig.step);
+                }
+                let newValue = action === 'increase' ? currentValue + change : currentValue - change;
+                newValue = Math.round(newValue / sliderConfig.step) * sliderConfig.step;
+                appState[sliderId] = Math.max(sliderConfig.min, Math.min(sliderConfig.max, newValue));
+                appState.isTargetSimulation = false;
+                this.runUpdateCycle();
+            }
+            if (e.target.classList.contains('case-study-btn')) {
+                this.loadCaseStudy(e.target.dataset.caseName, true);
+            }
+        });
+        document.getElementById('simulation-modules').addEventListener('input', e => {
+             if (e.target.id === 'targetProfitInput') {
+                appState.targetProfit = parseFloat(e.target.value) || 0;
+                this.runUpdateCycle();
+            }
+             if (e.target.id === 'units-per-month') {
+                appState.unitsPerMonth = parseFloat(e.target.value) || 0;
+                this.runUpdateCycle();
+            }
+        });
+         document.getElementById('simulation-modules').addEventListener('click', e => {
+            if (e.target.id === 'simulate-target-btn') {
+                const results = calculator.run(appState);
+                appState.unitsSold = Math.ceil(results.unitsForProfit);
+                appState.isTargetSimulation = true;
+                appState.targetProfit = null;
+                document.getElementById('targetProfitInput').value = '';
+                this.runUpdateCycle();
+            }
+        });
+        uiRenderer.elements['strategic-analysis-btn'].addEventListener('click', () => {
+            const results = calculator.run(appState);
+            const prompt = aiEngine.buildPrompt('strategic', appState, results);
+            aiEngine.callAI(prompt);
+        });
+        uiRenderer.elements['marketing-ideas-btn'].addEventListener('click', () => {
+            const results = calculator.run(appState);
+            const prompt = aiEngine.buildPrompt('marketing', appState, results);
+            aiEngine.callAI(prompt);
+        });
+    },
+    loadCaseStudy(caseName, setToBreakEven = false) {
+        const caseData = APP_CONFIG.caseStudies.find(cs => cs.name === caseName);
+        if (!caseData) return;
+        appState.currentCaseName = caseName;
+        Object.assign(appState, caseData.values);
+        appState.isTargetSimulation = false;
+        if (setToBreakEven) {
+            const tempResults = calculator.run(appState);
+            appState.unitsSold = Math.ceil(tempResults.beUnits);
+        }
+        this.runUpdateCycle();
+        uiRenderer.displayAiResult('<p class="text-gray-500">Selecciona un tipo de análisis para ver los resultados aquí.</p>', false);
+    },
+    runUpdateCycle() {
+        const results = calculator.run(appState);
+        uiRenderer.render(appState, results);
+        chartManager.update(appState, results);
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => App.init());
+</script>
+</body>
+</html>
+
